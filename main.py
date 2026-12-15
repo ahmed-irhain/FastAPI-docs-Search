@@ -44,3 +44,26 @@ if is_new_store:
             doc.metadata={"project":project, "source": str(rel)}
     vector_store.add_documents(docs)
 
+
+@tool
+def search_docs(query: str) -> str:
+    """Search the lecture PDF for passages relevant to the query."""
+    results = vector_store.similarity_search(query, k=4)
+    
+    def cite(doc):
+        return f"[{doc.metadata['project']} docs: {doc.metadata['source']}]\n{doc.page_content}"
+    return "\n\n".join(cite(doc) for doc in results)
+
+
+agent = create_agent(
+    ChatOpenAI(model="gpt-4.1-mini"),
+    tools=[search_docs],
+    system_prompt="Answer the user's question about FastAPI or Pydantic using only the"+
+        " search_docs tool's results, and cite the project and source file for each claim."
+)
+
+prompt = input("\nAsk your question regarding FastAPI/pydantic:\n")
+response = agent.invoke(
+    {"messages": [{"role": "user", "content": prompt}]}
+)
+print(response["messages"][-1].content)
